@@ -1,0 +1,95 @@
+three fundamentals mechanisms:
+
+- MMIO: CPU communicates with the NIC.
+- DMA: NIC communicates with system memory.
+- VFIO: Kernel grants and manages access to the PCI device and DMA address space.
+
+VFIO file descriptors
+
+Container FD: DMA address space and IOMMU mappings.
+Group FD: Ownership of an isloation group.
+Device FD: Access to PCI device resources.
+
+An IOMMU group represents the minimum set of devices that can be safely isolated from other devices.
+
+Mapping PCI BARs — communicating with the NIC
+
+PCI devices expose resources through Base Address Registers (BARs).
+For a typical E1000 controller, BAR0 exposes the main MMIO register region.
+
+DMA — letting the NIC access RAM
+
+Virtual Address (VA) : my userspace program (#PF and all)
+Physical Address (PA) : The OG (remember my buddy allocator and uefi blocks)
+I/O virtual address (IOVA) : PCI device performing DMA
+
+Descriptor rings — the actual NIC driver (DPDK tx and rx desc :3 )
+
+Its circular (like my sz_ring) think of it same as ring buffer there is two side
+
+we need synchronization as before not a big deal there is one difference NIC will tell me when its done
+
+Interrupts vs polling (hello DPDK :3 )
+
+Hardware Resources this is my own dump btw e1000
+
+Region 0: size=0x20000, offset=0x0, flags=0x7
+Region 1: size=0x40, offset=0x10000000000, flags=0x3
+Region 2: size=0x0, offset=0x20000000000, flags=0x0
+Region 3: size=0x0, offset=0x30000000000, flags=0x0
+Region 4: size=0x0, offset=0x40000000000, flags=0x0
+Region 5: size=0x0, offset=0x50000000000, flags=0x0
+Region 6: size=0x40000, offset=0x60000000000, flags=0x1
+Region 7: size=0x100, offset=0x70000000000, flags=0x3
+
+Region: Vfio resource index.
+size: size of the hardware resource in bytes.
+offset: Starting offset within the VFIO device FD.
+flags: Permitted access operation.
+
+The flags are a bitmask:
+Bit          Value          operation
+0             0x1            pread()
+1             0x2            pwrite()
+2             0x4            mmap()
+3             0x8           Additional capabilities available
+
+What exactly is a BAR? (The BAR)
+
+Base Address Register.
+
+PCI devices exposes resources that the CPU can access through its physical address space or I/O port space.
+A BAR describes where a resource is located.
+
+During PCI enumeration, firmware or the OS determines the resource size and assigns an address range to it.
+
+When you mmap() BAR0 through VFIO, Linux maps that hardware resource into your process's virtual address space.
+
++----------------------------------------------------------+
+|           My process's virtual address space             |
+|                                                          |
+|   +----------+  +----------+  +----------------------+   |
+|   |   Heap   |  |  Stack   |  |     BAR0 mapping     |   |
+|   +----------+  +----------+  +----------+-----------+   |
+|                                          |               |
++------------------------------------------|---------------+
+                                           |
+                             +-------------+
+                             |
+                             v
+               +----------------------------+
+               |          CPU MMU           |
+               |     Virtual -> Physical    |
+               +-------------+--------------+
+                             |
+                             |
+                             v
+        +------------------------------------------+
+        |           NIC BAR0 -- 128 KiB            |
+        |                                          |
+        |  +------+ +--------+ +------+ +------+   |
+        |  | CTRL | | STATUS | | RCTL | | TCTL |   |
+        |  +------+ +--------+ +------+ +------+   |
+        +------------------------------------------+
+
+BAR0: contains the E1000's memory-mapped register space.
