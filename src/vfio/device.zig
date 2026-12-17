@@ -13,7 +13,7 @@ const IOMMU_GROUP_PATH_LEN = pci.constants.PCI_DEVICE_PATH_PREFIX.len +
 
 const VFIO_GROUP_PATH_CAPACITY = 64;
 
-inline fn get_group_path(bdf: *const pci.Bdf, comptime buf_len: usize) errors.VfioError![]u8 {
+inline fn get_group_path(bdf: *const pci.Bdf, buf: []u8) errors.VfioError![]u8 {
     var path: [IOMMU_GROUP_PATH_LEN:0]u8 = undefined;
 
     @memcpy(path[0..pci.constants.PCI_DEVICE_PATH_PREFIX.len], pci.constants.PCI_DEVICE_PATH_PREFIX);
@@ -21,22 +21,19 @@ inline fn get_group_path(bdf: *const pci.Bdf, comptime buf_len: usize) errors.Vf
     @memcpy(path[pci.constants.PCI_DEVICE_PATH_PREFIX.len + pci.BDF_LEN .. path.len], IOMMU_GROUP_PATH_SUFFIX);
     path[path.len] = 0;
 
-    var group_buf: [buf_len:0]u8 = undefined;
+    const group_buf_len = try utils.errno.check(linux.readlink(@as([*:0]const u8, &path), buf.ptr, buf.len));
 
-    const group_buf_len = try utils.errno.check(linux.readlink(@as([*:0]const u8, &path), &group_buf, group_buf.len));
-
-    if (group_buf_len == group_buf.len)
+    if (group_buf_len == buf.len)
         return errors.VfioError.GroupPathTooLong;
 
     // readlink does not adds null terminator on output buffer
-    group_buf[group_buf_len] = 0;
+    buf[group_buf_len] = 0;
 
-    return group_buf[0..group_buf_len];
+    return buf[0..group_buf_len];
 }
 
 pub const VfioDevice = struct {
     bdf: pci.Bdf,
-    vfio_path: [VFIO_GROUP_PATH_CAPACITY]u8,
     container: linux.fd_t,
     group: linux.fd_t,
     device: linux.fd_t,
@@ -57,9 +54,10 @@ pub const VfioDevice = struct {
         if (try utils.errno.check(linux.ioctl(@intCast(container), c.VFIO_CHECK_EXTENSION, c.VFIO_TYPE1_IOMMU)) == 0)
             return errors.VfioError.UnsupportedIommuType;
 
-        const group_name = try get_group_path(&bdf, VFIO_GROUP_PATH_CAPACITY);
+        var link: [VFIO_GROUP_PATH_CAPACITY]u8 = undefined;
+        const target = try get_group_path(&bdf, &link);
         // given: "../../../../kernel/iommu_groups/<group_id>" this return "<group_id>"
-        const group_id = std.fs.path.basename(group_name);
+        const group_id = std.fs.path.basename(target);
 
         var vfio_buf: [VFIO_GROUP_PATH_CAPACITY]u8 = undefined;
         const vfio_path = try std.mem.printSentinel(&vfio_buf, "/dev/vfio/{s}", .{group_id}, 0);
@@ -86,7 +84,6 @@ pub const VfioDevice = struct {
 
         return .{
             .bdf = bdf,
-            .vfio_path = vfio_buf,
             .container = container,
             .group = group,
             .device = device,
