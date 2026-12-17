@@ -2,15 +2,13 @@ const std = @import("std");
 const linux = std.os.linux;
 const c = @import("c");
 const errors = @import("errors.zig");
-const PciAddress = @import("../pci/mod.zig");
+const pci = @import("../pci/mod.zig");
 
 const VFIO_CONTAINER_PATH = "/dev/vfio/vfio";
-
-const PCI_DEVICE_PATH_PREFIX = "/sys/bus/pci/devices/";
 const IOMMU_GROUP_PATH_SUFFIX = "/iommu_group";
 
-const IOMMU_GROUP_PATH_LEN = PCI_DEVICE_PATH_PREFIX.len +
-    PciAddress.BDF_LEN + IOMMU_GROUP_PATH_SUFFIX.len;
+const IOMMU_GROUP_PATH_LEN = pci.constants.PCI_DEVICE_PATH_PREFIX.len +
+    pci.BDF_LEN + IOMMU_GROUP_PATH_SUFFIX.len;
 
 const VFIO_GROUP_PATH_CAPACITY = 64;
 
@@ -24,12 +22,12 @@ pub inline fn check_errno(ret: usize) std.posix.UnexpectedError!usize {
     }
 }
 
-inline fn get_group_path(bdf: *const PciAddress.Bdf, comptime buf_len: usize) errors.VfioError![]u8 {
+inline fn get_group_path(bdf: *const pci.Bdf, comptime buf_len: usize) errors.VfioError![]u8 {
     var path: [IOMMU_GROUP_PATH_LEN:0]u8 = undefined;
 
-    @memcpy(path[0..PCI_DEVICE_PATH_PREFIX.len], PCI_DEVICE_PATH_PREFIX);
-    @memcpy(path[PCI_DEVICE_PATH_PREFIX.len..][0..PciAddress.BDF_LEN], bdf.address[0..]);
-    @memcpy(path[PCI_DEVICE_PATH_PREFIX.len + PciAddress.BDF_LEN .. path.len], IOMMU_GROUP_PATH_SUFFIX);
+    @memcpy(path[0..pci.constants.PCI_DEVICE_PATH_PREFIX.len], pci.constants.PCI_DEVICE_PATH_PREFIX);
+    @memcpy(path[pci.constants.PCI_DEVICE_PATH_PREFIX.len..][0..pci.BDF_LEN], bdf.address[0..]);
+    @memcpy(path[pci.constants.PCI_DEVICE_PATH_PREFIX.len + pci.BDF_LEN .. path.len], IOMMU_GROUP_PATH_SUFFIX);
     path[path.len] = 0;
 
     var group_buf: [buf_len:0]u8 = undefined;
@@ -46,7 +44,7 @@ inline fn get_group_path(bdf: *const PciAddress.Bdf, comptime buf_len: usize) er
 }
 
 pub const VfioDevice = struct {
-    bdf: PciAddress.Bdf,
+    bdf: pci.Bdf,
     vfio_path: [VFIO_GROUP_PATH_CAPACITY]u8,
     container: linux.fd_t,
     group: linux.fd_t,
@@ -54,7 +52,7 @@ pub const VfioDevice = struct {
 
     const Self = @This();
 
-    pub fn open(bdf: PciAddress.Bdf) errors.VfioError!Self {
+    pub fn open(bdf: pci.Bdf) errors.VfioError!Self {
         // open a new container
         const container: linux.fd_t = @intCast(try check_errno(linux.open(VFIO_CONTAINER_PATH, .{ .ACCMODE = .RDWR, .CLOEXEC = true }, 0)));
         errdefer _ = linux.close(container);
