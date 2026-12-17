@@ -4,6 +4,7 @@ const c = @import("c");
 const errors = @import("errors.zig");
 const pci = @import("../pci/mod.zig");
 const utils = @import("../util/mod.zig");
+const types = @import("types.zig");
 
 const VFIO_CONTAINER_PATH = "/dev/vfio/vfio";
 const IOMMU_GROUP_PATH_SUFFIX = "/iommu_group";
@@ -111,15 +112,15 @@ pub const VfioDevice = struct {
     }
 
     // PCI regions / BARs
-    pub fn get_region_info(self: *const Self, index: u32) errors.VfioError!c.struct_vfio_region_info {
-        var vfio_region_info = c.vfio_region_info{ .argsz = @sizeOf(c.vfio_region_info), .index = @intCast(index), .cap_offset = 0, .flags = 0, .offset = 0, .size = 0 };
+    pub fn get_region_info(self: *const Self, index: types.RegionIndex) errors.VfioError!c.struct_vfio_region_info {
+        var vfio_region_info = c.vfio_region_info{ .argsz = @sizeOf(c.vfio_region_info), .index = @backingInt(index), .cap_offset = 0, .flags = 0, .offset = 0, .size = 0 };
 
         _ = try utils.errno.check(linux.ioctl(self.device, c.VFIO_DEVICE_GET_REGION_INFO, @intFromPtr(&vfio_region_info)));
 
         return vfio_region_info;
     }
 
-    pub fn map_region(self: *const Self, index: u32) errors.VfioError![]align(std.heap.page_size_min) volatile u8 {
+    pub fn map_region(self: *const Self, index: types.RegionIndex) errors.VfioError![]align(std.heap.page_size_min) volatile u8 {
         const region = try self.get_region_info(index);
 
         if (region.flags & c.VFIO_REGION_INFO_FLAG_MMAP == 0)
