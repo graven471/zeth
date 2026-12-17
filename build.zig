@@ -12,7 +12,7 @@ pub fn build(b: *std.Build) void {
             .c_source_file = b.path("src/c-bindings/vfio.h"),
             .target = target,
             .optimize = optimize,
-            .link_libc = true,
+            .link_libc = false,
         },
     );
 
@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = true,
+        .link_libc = false,
         .imports = &.{
             .{ .name = "vfio", .module = vfio.mod },
         },
