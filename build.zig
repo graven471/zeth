@@ -6,10 +6,10 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     // Generate VFIO bindings.
-    const vfio: Translator = .init(
+    const c: Translator = .init(
         b.dependency("translate_c", .{}),
         .{
-            .c_source_file = b.path("src/c-bindings/vfio.h"),
+            .c_source_file = b.path("src/c-bindings/bindings.h"),
             .target = target,
             .optimize = optimize,
             .link_libc = false,
@@ -22,7 +22,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = false,
         .imports = &.{
-            .{ .name = "vfio", .module = vfio.mod },
+            .{ .name = "c", .module = c.mod },
         },
     });
 
