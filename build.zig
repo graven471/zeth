@@ -16,7 +16,7 @@ pub fn build(b: *std.Build) void {
         },
     );
 
-    const mod = b.addModule("e1000", .{
+    const mod = b.addModule("zeth", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -27,13 +27,13 @@ pub fn build(b: *std.Build) void {
     });
 
     const exe = b.addExecutable(.{
-        .name = "e1000",
+        .name = "zeth",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "e1000", .module = mod },
+                .{ .name = "zeth", .module = mod },
             },
         }),
     });
