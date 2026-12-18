@@ -2,6 +2,7 @@ const Mmio = @import("../mmio.zig").Mmio;
 const vfio = @import("../vfio/mod.zig");
 const Register = @import("registers.zig").Register;
 const DeviceError = @import("errors.zig").Error;
+const Mac = @import("../net/mac.zig").Mac;
 
 // Ethernet controller is considered non-functional until the software driver successfully loads and
 // sets up the hardware.
@@ -39,7 +40,7 @@ pub const Device = struct {
     const Self = @This();
 
     pub inline fn init(vdev: *vfio.Device) DeviceError!Self {
-        // e1000 maps its device registers to bar0
+        // e1000 maps its device registers into bar0
         const base = try vdev.map_region(vfio.RegionIndex.bar0);
         return .{ .mmio = .{ .base = base }, .vfio_device = vdev };
     }
@@ -63,12 +64,13 @@ pub const Device = struct {
     }
 
     // (todo): abstract this into Mac and add validations
-    pub inline fn mac_address(self: *const Self) [6]u8 {
+    pub inline fn mac(self: *const Self) Mac {
         // Contains the lower 32-bit of the 48-bit Ethernet address.
         const lo: u32 = self.read_reg(Register.RAL);
         // Contains the upper 16 bits of the 48-bit Ethernet address.
         const hi: u16 = @truncate(self.read_reg(Register.RAH));
-        return [6]u8{ @truncate(lo), @truncate(lo >> 8), @truncate(lo >> 16), @truncate(lo >> 24), @truncate(hi), @truncate(hi >> 8) };
+
+        return Mac.from_bytes([6]u8{ @truncate(lo), @truncate(lo >> 8), @truncate(lo >> 16), @truncate(lo >> 24), @truncate(hi), @truncate(hi >> 8) });
     }
 
     pub fn deinit(self: *Self) void {
