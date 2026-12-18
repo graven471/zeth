@@ -6,6 +6,9 @@ pub fn main(_: std.process.Init) !void {
     var vdev = try zeth.vfio.Device.open(bdf);
     defer vdev.close();
 
-    const mmio = try vdev.map_region(zeth.vfio.RegionIndex.bar0);
-    defer vdev.unmap_region(mmio);
+    var nic = try zeth.e1000.Device.init(&vdev);
+    defer nic.deinit();
+
+    const status = nic.read_reg(zeth.e1000.Register.STATUS);
+    std.debug.print("status = 0x{x}\n", .{status});
 }
